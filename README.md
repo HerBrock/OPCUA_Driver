@@ -9,7 +9,9 @@ It runs on Windows and Linux.
 | --- | --- |
 | `src/OpcUaDriver` | The driver library |
 | `tests/OpcUaDriver.Tests` | Automated tests (xUnit) |
+| `samples/OpcUaDriver.Sample` | Console program that uses the driver like a real application |
 | `examples` | Example configuration and station JSON files |
+| `docs` | Design document |
 
 ## Build and test
 
@@ -17,3 +19,15 @@ It runs on Windows and Linux.
 dotnet build
 dotnet test
 ```
+
+`dotnet test` starts a small OPC UA server inside the test process, so no external server is needed.
+
+## Try it against a server
+
+With the Prosys OPC UA Simulation Server running on the same PC:
+
+```
+dotnet run --project samples/OpcUaDriver.Sample -- examples/config.json examples/stations/SIM01.json
+```
+
+It connects, reads station `SIM01` five times (every 2 seconds) and prints value, quality, status code and timestamp of each variable.
