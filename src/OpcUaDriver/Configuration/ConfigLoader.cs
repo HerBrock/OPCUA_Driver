@@ -5,23 +5,23 @@ using System.Text.RegularExpressions;
 namespace OpcUaDriver.Configuration;
 
 /// <summary>
-/// Lee y valida los dos JSON del driver: el de configuración y el de cada estación.
-/// Si algo está mal, lanza <see cref="DriverConfigException"/> con la lista de errores.
+/// Reads and validates the driver's two JSON files: the configuration file and one file per station.
+/// If anything is wrong, it throws <see cref="DriverConfigException"/> with the list of errors.
 /// </summary>
 public static partial class ConfigLoader
 {
-    /// <summary>Versión de formato que entiende esta versión del driver.</summary>
+    /// <summary>Format version understood by this version of the driver.</summary>
     public const int SupportedSchemaVersion = 1;
 
-    /// <summary>Políticas de seguridad aceptadas (las obsoletas, como Basic256, no se admiten).</summary>
+    /// <summary>Accepted security policies (deprecated ones, such as Basic256, are rejected).</summary>
     public static readonly IReadOnlyList<string> KnownSecurityPolicies =
         ["None", "Basic256Sha256", "Aes128_Sha256_RsaOaep", "Aes256_Sha256_RsaPss"];
 
-    // Opciones del lector JSON:
-    // - camelCase en el fichero ("endpointUrl") y PascalCase en C# (EndpointUrl).
-    // - Los enums se escriben como texto ("SignAndEncrypt"), no como números.
-    // - Se permiten comentarios y comas finales, que son cómodos al editar a mano.
-    // - Un campo desconocido es un error: así se detectan erratas como "endpointUlr".
+    // JSON reader options:
+    // - camelCase in the file ("endpointUrl"), PascalCase in C# (EndpointUrl).
+    // - Enums are written as text ("SignAndEncrypt"), not as numbers.
+    // - Comments and trailing commas are allowed, which helps when editing by hand.
+    // - An unknown field is an error, so typos such as "endpointUlr" are caught.
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -59,7 +59,7 @@ public static partial class ConfigLoader
     private static string ReadFile(string path)
     {
         if (!File.Exists(path))
-            throw new DriverConfigException(path, [$"No existe el fichero '{path}'."]);
+            throw new DriverConfigException(path, [$"File '{path}' does not exist."]);
         return File.ReadAllText(path);
     }
 
@@ -68,11 +68,11 @@ public static partial class ConfigLoader
         try
         {
             return JsonSerializer.Deserialize<T>(json, JsonOptions)
-                   ?? throw new DriverConfigException(source, ["El JSON está vacío (null)."]);
+                   ?? throw new DriverConfigException(source, ["The JSON is empty (null)."]);
         }
         catch (JsonException ex)
         {
-            throw new DriverConfigException(source, [$"JSON mal formado: {ex.Message}"], ex);
+            throw new DriverConfigException(source, [$"Malformed JSON: {ex.Message}"], ex);
         }
     }
 
@@ -81,24 +81,24 @@ public static partial class ConfigLoader
         var errors = new List<string>();
 
         if (c.SchemaVersion != SupportedSchemaVersion)
-            errors.Add($"schemaVersion {c.SchemaVersion} no soportada; se esperaba {SupportedSchemaVersion}.");
+            errors.Add($"schemaVersion {c.SchemaVersion} is not supported; expected {SupportedSchemaVersion}.");
 
         if (string.IsNullOrWhiteSpace(c.EndpointUrl))
-            errors.Add("endpointUrl es obligatorio.");
+            errors.Add("endpointUrl is required.");
         else if (!Uri.TryCreate(c.EndpointUrl, UriKind.Absolute, out var uri) || uri.Scheme != "opc.tcp")
-            errors.Add($"endpointUrl '{c.EndpointUrl}' no es válido; debe empezar por opc.tcp://");
+            errors.Add($"endpointUrl '{c.EndpointUrl}' is not valid; it must start with opc.tcp://");
 
         if (string.IsNullOrWhiteSpace(c.ApplicationName))
-            errors.Add("applicationName no puede estar vacío.");
+            errors.Add("applicationName must not be empty.");
 
-        // Una sección puesta a null en el JSON ("security": null) se trata como error.
-        if (c.Security is null) errors.Add("security es obligatorio.");
+        // A section set to null in the JSON ("security": null) is treated as an error.
+        if (c.Security is null) errors.Add("security is required.");
         else ValidateSecurity(c.Security, errors);
 
-        if (c.Authentication is null) errors.Add("authentication es obligatorio.");
+        if (c.Authentication is null) errors.Add("authentication is required.");
         else ValidateAuthentication(c.Authentication, errors);
 
-        if (c.Timeouts is null) errors.Add("timeouts es obligatorio.");
+        if (c.Timeouts is null) errors.Add("timeouts is required.");
         else
         {
             RequirePositive(c.Timeouts.SessionTimeoutMs, "timeouts.sessionTimeoutMs", errors);
@@ -106,13 +106,13 @@ public static partial class ConfigLoader
             RequirePositive(c.Timeouts.KeepAliveIntervalMs, "timeouts.keepAliveIntervalMs", errors);
         }
 
-        if (c.Reconnect is null) errors.Add("reconnect es obligatorio.");
+        if (c.Reconnect is null) errors.Add("reconnect is required.");
         else
         {
             RequirePositive(c.Reconnect.InitialDelayMs, "reconnect.initialDelayMs", errors);
             RequirePositive(c.Reconnect.MaxDelayMs, "reconnect.maxDelayMs", errors);
             if (c.Reconnect.MaxDelayMs < c.Reconnect.InitialDelayMs)
-                errors.Add("reconnect.maxDelayMs debe ser mayor o igual que reconnect.initialDelayMs.");
+                errors.Add("reconnect.maxDelayMs must be greater than or equal to reconnect.initialDelayMs.");
         }
 
         return errors;
@@ -122,19 +122,19 @@ public static partial class ConfigLoader
     {
         if (!KnownSecurityPolicies.Contains(s.SecurityPolicy))
         {
-            errors.Add($"security.securityPolicy '{s.SecurityPolicy}' no es válida. Valores: {string.Join(", ", KnownSecurityPolicies)}.");
+            errors.Add($"security.securityPolicy '{s.SecurityPolicy}' is not valid. Allowed values: {string.Join(", ", KnownSecurityPolicies)}.");
             return;
         }
 
-        // Modo y política van de la mano: sin seguridad no hay política, y con seguridad hace falta una.
+        // Mode and policy go together: no security means no policy, and security needs a policy.
         var policyIsNone = s.SecurityPolicy == "None";
         if (s.SecurityMode == MessageSecurity.None && !policyIsNone)
-            errors.Add("Con security.securityMode None, securityPolicy debe ser None.");
+            errors.Add("When security.securityMode is None, securityPolicy must be None.");
         if (s.SecurityMode != MessageSecurity.None && policyIsNone)
-            errors.Add($"Con security.securityMode {s.SecurityMode}, securityPolicy no puede ser None.");
+            errors.Add($"When security.securityMode is {s.SecurityMode}, securityPolicy cannot be None.");
 
         if (string.IsNullOrWhiteSpace(s.CertificateStorePath))
-            errors.Add("security.certificateStorePath no puede estar vacío.");
+            errors.Add("security.certificateStorePath must not be empty.");
     }
 
     private static void ValidateAuthentication(AuthenticationOptions a, List<string> errors)
@@ -142,9 +142,9 @@ public static partial class ConfigLoader
         if (a.Type != AuthenticationType.UserName)
             return;
         if (string.IsNullOrWhiteSpace(a.UserName))
-            errors.Add("authentication.userName es obligatorio cuando type es UserName.");
+            errors.Add("authentication.userName is required when type is UserName.");
         if (string.IsNullOrWhiteSpace(a.PasswordEncrypted))
-            errors.Add("authentication.passwordEncrypted es obligatorio cuando type es UserName.");
+            errors.Add("authentication.passwordEncrypted is required when type is UserName.");
     }
 
     private static List<string> ValidateStation(StationDefinition s)
@@ -152,14 +152,14 @@ public static partial class ConfigLoader
         var errors = new List<string>();
 
         if (s.SchemaVersion != SupportedSchemaVersion)
-            errors.Add($"schemaVersion {s.SchemaVersion} no soportada; se esperaba {SupportedSchemaVersion}.");
+            errors.Add($"schemaVersion {s.SchemaVersion} is not supported; expected {SupportedSchemaVersion}.");
 
         if (string.IsNullOrWhiteSpace(s.StationId))
-            errors.Add("stationId es obligatorio.");
+            errors.Add("stationId is required.");
 
         if (s.Variables is null || s.Variables.Count == 0)
         {
-            errors.Add("variables debe tener al menos una variable.");
+            errors.Add("variables must contain at least one variable.");
             return errors;
         }
 
@@ -170,19 +170,19 @@ public static partial class ConfigLoader
             var where = $"variables[{i}]";
             if (v is null)
             {
-                errors.Add($"{where} está vacía (null).");
+                errors.Add($"{where} is empty (null).");
                 continue;
             }
 
             if (string.IsNullOrWhiteSpace(v.Name))
-                errors.Add($"{where}.name es obligatorio.");
+                errors.Add($"{where}.name is required.");
             else if (!seen.Add(v.Name))
-                errors.Add($"{where}.name '{v.Name}' está repetido.");
+                errors.Add($"{where}.name '{v.Name}' is duplicated.");
 
             if (string.IsNullOrWhiteSpace(v.NodeId))
-                errors.Add($"{where}.nodeId es obligatorio.");
+                errors.Add($"{where}.nodeId is required.");
             else if (!NodeIdPattern().IsMatch(v.NodeId))
-                errors.Add($"{where}.nodeId '{v.NodeId}' no tiene formato de NodeId (ejemplos: ns=2;s=Nivel, ns=2;i=1042).");
+                errors.Add($"{where}.nodeId '{v.NodeId}' is not a valid NodeId format (examples: ns=2;s=Level, ns=2;i=1042).");
         }
 
         return errors;
@@ -191,11 +191,11 @@ public static partial class ConfigLoader
     private static void RequirePositive(int value, string name, List<string> errors)
     {
         if (value <= 0)
-            errors.Add($"{name} debe ser mayor que 0.");
+            errors.Add($"{name} must be greater than 0.");
     }
 
-    // Formato de NodeId en texto: espacio de nombres opcional (ns=2; o nsu=http://...;)
-    // y un identificador numérico (i=), de texto (s=), GUID (g=) u opaco (b=).
+    // NodeId text format: optional namespace (ns=2; or nsu=http://...;)
+    // followed by a numeric (i=), string (s=), GUID (g=) or opaque (b=) identifier.
     [GeneratedRegex(@"^(ns=\d+;|nsu=[^;]+;)?(i=\d+|s=.+|g=[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|b=.+)$")]
     private static partial Regex NodeIdPattern();
 }

@@ -1,21 +1,21 @@
 namespace OpcUaDriver.Configuration;
 
 /// <summary>
-/// Configuración de la comunicación con el servidor OPC UA.
-/// La escribe la aplicación en un JSON y el driver la lee con <see cref="ConfigLoader"/>.
+/// Communication settings for the OPC UA server.
+/// The application writes them to a JSON file and the driver reads it with <see cref="ConfigLoader"/>.
 /// </summary>
 public sealed class DriverConfig
 {
-    /// <summary>Versión del formato del JSON. Permite cambiar el formato en el futuro sin romper ficheros antiguos.</summary>
+    /// <summary>JSON format version. Lets the format change in the future without breaking older files.</summary>
     public int SchemaVersion { get; set; } = 1;
 
-    /// <summary>Dirección del servidor, por ejemplo <c>opc.tcp://192.168.1.50:4840</c>.</summary>
+    /// <summary>Server address, for example <c>opc.tcp://192.168.1.50:4840</c>.</summary>
     public string EndpointUrl { get; set; } = "";
 
-    /// <summary>Nombre con el que el driver se presenta ante el servidor.</summary>
+    /// <summary>Name the driver uses to identify itself to the server.</summary>
     public string ApplicationName { get; set; } = "OpcUaDriver";
 
-    /// <summary>Leer la lista de variables o explorar el árbol de nodos.</summary>
+    /// <summary>Read the variable list or browse the node tree.</summary>
     public DriverMode Mode { get; set; } = DriverMode.ReadList;
 
     public SecurityOptions Security { get; set; } = new();
@@ -32,19 +32,19 @@ public enum DriverMode
 
 public sealed class SecurityOptions
 {
-    /// <summary>Si los mensajes van firmados y/o cifrados.</summary>
+    /// <summary>Whether messages are signed and/or encrypted.</summary>
     public MessageSecurity SecurityMode { get; set; } = MessageSecurity.None;
 
     /// <summary>
-    /// Algoritmos de cifrado. Debe coincidir con lo que ofrece el servidor.
-    /// Valores válidos en <see cref="ConfigLoader.KnownSecurityPolicies"/>.
+    /// Encryption algorithms. Must match what the server offers.
+    /// Valid values are in <see cref="ConfigLoader.KnownSecurityPolicies"/>.
     /// </summary>
     public string SecurityPolicy { get; set; } = "None";
 
-    /// <summary>Aceptar certificados de servidor no confiables. Solo para pruebas.</summary>
+    /// <summary>Accept untrusted server certificates. Testing only.</summary>
     public bool AutoAcceptUntrustedCertificates { get; set; }
 
-    /// <summary>Carpeta donde se guardan los certificados (funciona igual en Windows y Linux).</summary>
+    /// <summary>Folder where certificates are stored (works the same on Windows and Linux).</summary>
     public string CertificateStorePath { get; set; } = "pki";
 }
 
@@ -60,7 +60,7 @@ public sealed class AuthenticationOptions
     public AuthenticationType Type { get; set; } = AuthenticationType.Anonymous;
     public string? UserName { get; set; }
 
-    /// <summary>Contraseña cifrada. El descifrado se añadirá en un PR posterior.</summary>
+    /// <summary>Encrypted password. Decryption will be added in a later PR.</summary>
     public string? PasswordEncrypted { get; set; }
 }
 
@@ -81,9 +81,9 @@ public sealed class ReconnectOptions
 {
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Espera antes del primer reintento. Se dobla en cada fallo.</summary>
+    /// <summary>Wait before the first retry. Doubles after each failure.</summary>
     public int InitialDelayMs { get; set; } = 2_000;
 
-    /// <summary>Espera máxima entre reintentos.</summary>
+    /// <summary>Maximum wait between retries.</summary>
     public int MaxDelayMs { get; set; } = 60_000;
 }

@@ -1,5 +1,5 @@
 {
-  // Configuración para un servidor de pruebas local, sin seguridad.
+  // Configuration for a local test server, without security.
   "schemaVersion": 1,
   "endpointUrl": "opc.tcp://localhost:53530/OPCUA/SimulationServer",
   "applicationName": "OpcUaDriver",
