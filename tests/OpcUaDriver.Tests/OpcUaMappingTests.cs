@@ -15,10 +15,14 @@ public class OpcUaMappingTests
         Assert.Equal(expected, OpcUaMapping.ToQuality(new StatusCode(code)));
     }
 
-    [Fact]
-    public void Status_code_name_is_readable()
+    [Theory]
+    [InlineData(StatusCodes.Good, "Good")]
+    [InlineData(StatusCodes.BadNodeIdUnknown, "BadNodeIdUnknown")]
+    [InlineData(StatusCodes.UncertainLastUsableValue, "UncertainLastUsableValue")]
+    [InlineData(0x80FF0000u, "0x80FF0000")] // not a known code: shown in hex
+    public void Status_code_name_is_readable(uint code, string expected)
     {
-        Assert.Equal("BadNodeIdUnknown", OpcUaMapping.ToStatusName(new StatusCode(StatusCodes.BadNodeIdUnknown)));
+        Assert.Equal(expected, OpcUaMapping.ToStatusName(new StatusCode(code)));
     }
 
     [Fact]

@@ -28,8 +28,16 @@ internal static class OpcUaMapping
         return Quality.Bad;
     }
 
-    public static string ToStatusName(StatusCode status) =>
-        status.SymbolicId ?? $"0x{status.Code:X8}";
+    /// <summary>
+    /// Name of the status code, for example "BadNodeIdUnknown".
+    /// StatusCode.SymbolicId is not reliable (it is lost when the value arrives from the server),
+    /// so we look the name up in the official table using only the code bits.
+    /// </summary>
+    public static string ToStatusName(StatusCode status)
+    {
+        var name = StatusCodes.GetBrowseName(status.CodeBits);
+        return string.IsNullOrEmpty(name) ? $"0x{status.Code:X8}" : name;
+    }
 
     /// <summary>OPC UA uses DateTime.MinValue for "no timestamp"; we use null.</summary>
     public static DateTime? ToTimestamp(DateTime value) =>
