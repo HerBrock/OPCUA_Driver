@@ -2,10 +2,10 @@ using OpcUaDriver.Configuration;
 
 namespace OpcUaDriver.Tests;
 
-// Cada [Fact] es una prueba. Se lee como: "dado este JSON, espero este resultado".
+// Each [Fact] is a test. Read it as: "given this JSON, I expect this result".
 public class ConfigLoaderTests
 {
-    // Busca la carpeta examples/ subiendo desde la carpeta donde se ejecutan las pruebas.
+    // Finds the examples/ folder by walking up from the folder where the tests run.
     private static string ExamplesPath(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -17,10 +17,10 @@ public class ConfigLoaderTests
 
     private const string MinimalConfig = """{ "endpointUrl": "opc.tcp://localhost:4840" }""";
 
-    // ---------- JSON de configuración ----------
+    // ---------- Configuration JSON ----------
 
     [Fact]
-    public void Ejemplo_de_configuracion_es_valido()
+    public void Example_config_is_valid()
     {
         var config = ConfigLoader.LoadDriverConfig(ExamplesPath("config.json"));
 
@@ -30,7 +30,7 @@ public class ConfigLoaderTests
     }
 
     [Fact]
-    public void Configuracion_minima_usa_valores_por_defecto()
+    public void Minimal_config_uses_defaults()
     {
         var config = ConfigLoader.ParseDriverConfig(MinimalConfig);
 
@@ -41,7 +41,7 @@ public class ConfigLoaderTests
     }
 
     [Fact]
-    public void Sin_endpoint_da_error()
+    public void Missing_endpoint_is_an_error()
     {
         var ex = Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseDriverConfig("{}"));
         Assert.Contains(ex.Errors, e => e.Contains("endpointUrl"));
@@ -50,7 +50,7 @@ public class ConfigLoaderTests
     [Theory]
     [InlineData("http://localhost:4840")]
     [InlineData("localhost:4840")]
-    public void Endpoint_que_no_es_opc_tcp_da_error(string url)
+    public void Endpoint_that_is_not_opc_tcp_is_an_error(string url)
     {
         var json = $$"""{ "endpointUrl": "{{url}}" }""";
         var ex = Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseDriverConfig(json));
@@ -58,22 +58,22 @@ public class ConfigLoaderTests
     }
 
     [Fact]
-    public void Campo_con_errata_da_error()
+    public void Misspelled_field_is_an_error()
     {
-        // "endpointUlr" está mal escrito: mejor avisar que ignorarlo en silencio.
+        // "endpointUlr" is misspelled: better to complain than to ignore it silently.
         var json = """{ "endpointUlr": "opc.tcp://localhost:4840" }""";
         Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseDriverConfig(json));
     }
 
     [Fact]
-    public void JSON_mal_formado_da_error()
+    public void Malformed_json_is_an_error()
     {
         var ex = Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseDriverConfig("{ endpointUrl: "));
-        Assert.Contains(ex.Errors, e => e.StartsWith("JSON mal formado"));
+        Assert.Contains(ex.Errors, e => e.StartsWith("Malformed JSON"));
     }
 
     [Fact]
-    public void Cifrado_sin_politica_da_error()
+    public void Encryption_without_policy_is_an_error()
     {
         var json = """
         {
@@ -82,11 +82,11 @@ public class ConfigLoaderTests
         }
         """;
         var ex = Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseDriverConfig(json));
-        Assert.Contains(ex.Errors, e => e.Contains("securityPolicy no puede ser None"));
+        Assert.Contains(ex.Errors, e => e.Contains("securityPolicy cannot be None"));
     }
 
     [Fact]
-    public void Politica_obsoleta_da_error()
+    public void Deprecated_policy_is_an_error()
     {
         var json = """
         {
@@ -98,12 +98,12 @@ public class ConfigLoaderTests
     }
 
     [Fact]
-    public void Usuario_sin_contrasena_da_error()
+    public void User_without_password_is_an_error()
     {
         var json = """
         {
           "endpointUrl": "opc.tcp://localhost:4840",
-          "authentication": { "type": "UserName", "userName": "operador" }
+          "authentication": { "type": "UserName", "userName": "operator" }
         }
         """;
         var ex = Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseDriverConfig(json));
@@ -111,7 +111,7 @@ public class ConfigLoaderTests
     }
 
     [Fact]
-    public void Devuelve_todos_los_errores_a_la_vez()
+    public void Reports_all_errors_at_once()
     {
         var json = """
         {
@@ -120,29 +120,29 @@ public class ConfigLoaderTests
         }
         """;
         var ex = Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseDriverConfig(json));
-        Assert.Equal(3, ex.Errors.Count); // endpoint, sessionTimeout y maxDelay < initialDelay
+        Assert.Equal(3, ex.Errors.Count); // endpoint, sessionTimeout and maxDelay < initialDelay
     }
 
     [Fact]
-    public void Seccion_a_null_da_error()
+    public void Section_set_to_null_is_an_error()
     {
         var json = """{ "endpointUrl": "opc.tcp://localhost:4840", "security": null }""";
         var ex = Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseDriverConfig(json));
-        Assert.Contains(ex.Errors, e => e.Contains("security es obligatorio"));
+        Assert.Contains(ex.Errors, e => e.Contains("security is required"));
     }
 
     [Fact]
-    public void Fichero_inexistente_da_error()
+    public void Missing_file_is_an_error()
     {
-        Assert.Throws<DriverConfigException>(() => ConfigLoader.LoadDriverConfig("no-existe.json"));
+        Assert.Throws<DriverConfigException>(() => ConfigLoader.LoadDriverConfig("does-not-exist.json"));
     }
 
-    // ---------- JSON de estación ----------
+    // ---------- Station JSON ----------
 
     [Fact]
-    public void Ejemplo_de_estacion_es_valido()
+    public void Example_station_is_valid()
     {
-        var station = ConfigLoader.LoadStation(ExamplesPath("estaciones", "EST01.json"));
+        var station = ConfigLoader.LoadStation(ExamplesPath("stations", "EST01.json"));
 
         Assert.Equal("EST01", station.StationId);
         Assert.Equal(4, station.Variables.Count);
@@ -150,49 +150,49 @@ public class ConfigLoaderTests
     }
 
     [Fact]
-    public void Estacion_sin_variables_da_error()
+    public void Station_without_variables_is_an_error()
     {
         var json = """{ "stationId": "EST02", "variables": [] }""";
         Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseStation(json));
     }
 
     [Fact]
-    public void Nombre_de_variable_repetido_da_error()
+    public void Duplicated_variable_name_is_an_error()
     {
         var json = """
         {
           "stationId": "EST02",
           "variables": [
-            { "name": "Nivel", "nodeId": "ns=2;s=A" },
-            { "name": "nivel", "nodeId": "ns=2;s=B" }
+            { "name": "Level", "nodeId": "ns=2;s=A" },
+            { "name": "level", "nodeId": "ns=2;s=B" }
           ]
         }
         """;
         var ex = Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseStation(json));
-        Assert.Contains(ex.Errors, e => e.Contains("repetido"));
+        Assert.Contains(ex.Errors, e => e.Contains("duplicated"));
     }
 
     [Theory]
-    [InlineData("ns=2;s=EST01.Nivel")]
+    [InlineData("ns=2;s=EST01.Level")]
     [InlineData("ns=0;i=2258")]
     [InlineData("i=85")]
-    [InlineData("nsu=http://ejemplo.com/;s=Nivel")]
+    [InlineData("nsu=http://example.com/;s=Level")]
     [InlineData("ns=3;g=09087e75-8e5e-499b-954f-f2a9603db28a")]
-    public void NodeIds_validos(string nodeId)
+    public void Valid_node_ids(string nodeId)
     {
         var json = $$"""{ "stationId": "X", "variables": [ { "name": "V", "nodeId": "{{nodeId}}" } ] }""";
-        ConfigLoader.ParseStation(json); // no lanza excepción
+        ConfigLoader.ParseStation(json); // does not throw
     }
 
     [Theory]
-    [InlineData("Nivel")]
-    [InlineData("ns=2;Nivel")]
-    [InlineData("ns=x;s=Nivel")]
+    [InlineData("Level")]
+    [InlineData("ns=2;Level")]
+    [InlineData("ns=x;s=Level")]
     [InlineData("ns=2;i=abc")]
-    public void NodeIds_no_validos(string nodeId)
+    public void Invalid_node_ids(string nodeId)
     {
         var json = $$"""{ "stationId": "X", "variables": [ { "name": "V", "nodeId": "{{nodeId}}" } ] }""";
         var ex = Assert.Throws<DriverConfigException>(() => ConfigLoader.ParseStation(json));
-        Assert.Contains(ex.Errors, e => e.Contains("formato de NodeId"));
+        Assert.Contains(ex.Errors, e => e.Contains("not a valid NodeId format"));
     }
 }
