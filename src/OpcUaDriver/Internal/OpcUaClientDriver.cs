@@ -22,6 +22,12 @@ internal sealed class OpcUaClientDriver : IOpcUaDriver
     private ISession? _session;
     private DriverState _state = DriverState.Disconnected;
 
+    // Reconnection: the OPC Foundation helper retries in the background, waiting longer after
+    // each failure (up to reconnect.maxDelayMs). _reconnectLock protects these two fields,
+    // because keep-alive events arrive on background threads.
+    private readonly Lock _reconnectLock = new();
+    private SessionReconnectHandler? _reconnectHandler;
+
     public OpcUaClientDriver(DriverConfig config, ILoggerFactory loggerFactory)
     {
         _config = config;
@@ -38,8 +44,12 @@ internal sealed class OpcUaClientDriver : IOpcUaDriver
         await _connectionLock.WaitAsync(ct);
         try
         {
-            if (_session is { Connected: true })
+            // Already connected (or reconnecting by itself): nothing to do.
+            if (_session is not null && _state is DriverState.Connected or DriverState.Reconnecting)
                 return;
+
+            // A session left over from a lost connection (with reconnect disabled) is thrown away.
+            ReleaseSession();
 
             SetState(DriverState.Connecting);
             _logger.LogInformation("Connecting to {Endpoint}", _config.EndpointUrl);
@@ -84,6 +94,7 @@ internal sealed class OpcUaClientDriver : IOpcUaDriver
         await _connectionLock.WaitAsync(ct);
         try
         {
+            StopReconnecting();
             if (_session is null)
                 return;
 
@@ -98,8 +109,7 @@ internal sealed class OpcUaClientDriver : IOpcUaDriver
                 _logger.LogWarning(ex, "Error while closing the session");
             }
 
-            _session.Dispose();
-            _session = null;
+            ReleaseSession();
             SetState(DriverState.Disconnected);
             _logger.LogInformation("Disconnected");
         }
@@ -218,14 +228,85 @@ internal sealed class OpcUaClientDriver : IOpcUaDriver
         StateChanged?.Invoke(this, state);
     }
 
+    /// <summary>
+    /// Called by the OPC Foundation library after every keep-alive. A bad status means
+    /// the connection is lost: we start reconnecting (or report the loss if reconnect is disabled).
+    /// </summary>
     private void OnKeepAlive(ISession session, KeepAliveEventArgs e)
     {
         if (ServiceResult.IsGood(e.Status))
             return;
 
-        // Automatic reconnection will come in a later version. For now we report the loss.
-        _logger.LogWarning("Keep-alive failed: {Status}. Connection lost.", e.Status);
-        SetState(DriverState.Disconnected);
+        lock (_reconnectLock)
+        {
+            if (!ReferenceEquals(session, _session) || _reconnectHandler is not null)
+                return; // an old session, or already reconnecting
+
+            if (!_config.Reconnect.Enabled)
+            {
+                _logger.LogWarning("Keep-alive failed: {Status}. Connection lost; reconnect is disabled.", e.Status);
+                SetState(DriverState.Disconnected);
+                return;
+            }
+
+            _logger.LogWarning("Keep-alive failed: {Status}. Reconnecting...", e.Status);
+            SetState(DriverState.Reconnecting);
+
+            _reconnectHandler = new SessionReconnectHandler(_telemetry, reconnectAbort: false, maxReconnectPeriod: _config.Reconnect.MaxDelayMs);
+            _reconnectHandler.BeginReconnect(session, _config.Reconnect.InitialDelayMs, OnReconnectComplete);
+        }
+    }
+
+    /// <summary>Called by the reconnect helper when the connection is back.</summary>
+    private void OnReconnectComplete(object? sender, EventArgs e)
+    {
+        lock (_reconnectLock)
+        {
+            if (!ReferenceEquals(sender, _reconnectHandler))
+                return; // a reconnect that was cancelled by DisconnectAsync
+
+            // If the server forgot our session (for example after a restart), the helper
+            // created a new one. Then we swap the old session for the new one.
+            var newSession = _reconnectHandler!.Session;
+            if (newSession is not null && !ReferenceEquals(newSession, _session))
+            {
+                if (_session is not null)
+                {
+                    _session.KeepAlive -= OnKeepAlive;
+                    _session.Dispose();
+                }
+
+                newSession.KeepAlive += OnKeepAlive;
+                _session = newSession;
+            }
+
+            _reconnectHandler.Dispose();
+            _reconnectHandler = null;
+        }
+
+        _logger.LogInformation("Reconnected to {Endpoint}", _config.EndpointUrl);
+        SetState(DriverState.Connected);
+    }
+
+    private void StopReconnecting()
+    {
+        lock (_reconnectLock)
+        {
+            if (_reconnectHandler is null)
+                return;
+            _reconnectHandler.CancelReconnect();
+            _reconnectHandler.Dispose();
+            _reconnectHandler = null;
+        }
+    }
+
+    private void ReleaseSession()
+    {
+        if (_session is null)
+            return;
+        _session.KeepAlive -= OnKeepAlive;
+        _session.Dispose();
+        _session = null;
     }
 
     /// <summary>
