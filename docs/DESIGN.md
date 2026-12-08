@@ -169,7 +169,7 @@ One file per station (about 20 for the Sofrel). The application chooses which on
 | Connection | Server down, network lost, certificate rejected | Moves to `Reconnecting`, raises `StateChanged` and retries per `reconnect`; `ReadStationAsync` throws `DriverNotConnectedException` meanwhile |
 | Variable | Unknown NodeId, no read permission | Throws nothing: returns that variable with `Quality.Bad` and its `StatusCode` |
 
-The session keep-alive (every `keepAliveIntervalMs`) detects a lost connection even when the application is not reading. On reconnect, the driver tries to recover the same session and creates a new one if it cannot.
+The session keep-alive (every `keepAliveIntervalMs`) detects a lost connection even when the application is not reading. On reconnect, the driver tries to recover the same session and creates a new one if it cannot. With `reconnect.enabled: false`, the driver moves to `Disconnected` instead and the application decides when to call `ConnectAsync` again. `DisconnectAsync` during `Reconnecting` stops the retries.
 
 ## Windows and Linux
 

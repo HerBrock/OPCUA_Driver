@@ -17,12 +17,22 @@ public sealed class TestServer : IAsyncLifetime
     private readonly string _pki = Path.Combine(Path.GetTempPath(), "opcua-driver-tests", Guid.NewGuid().ToString("N"));
     private ApplicationInstance? _application;
 
-    public string EndpointUrl { get; private set; } = "";
+    public TestServer() => EndpointUrl = $"opc.tcp://localhost:{GetFreePort()}/TestServer";
 
-    public async Task InitializeAsync()
+    /// <summary>Always the same address, also after <see cref="StopAsync"/> and a new <see cref="StartAsync"/>.</summary>
+    public string EndpointUrl { get; }
+
+    public Task InitializeAsync() => StartAsync();
+
+    public async Task DisposeAsync()
     {
-        var port = GetFreePort();
-        EndpointUrl = $"opc.tcp://localhost:{port}/TestServer";
+        await StopAsync();
+        try { Directory.Delete(_pki, recursive: true); } catch { /* temp folder, ignore */ }
+    }
+
+    /// <summary>Starts the server. Used once by xUnit, and again by tests that simulate a server restart.</summary>
+    public async Task StartAsync()
+    {
 
         var telemetry = DefaultTelemetry.Create(_ => { });
         var config = new ApplicationConfiguration(telemetry)
@@ -62,11 +72,13 @@ public sealed class TestServer : IAsyncLifetime
         await _application.StartAsync(new StandardServer());
     }
 
-    public async Task DisposeAsync()
+    /// <summary>Stops the server, as if it crashed or was restarted. Clients lose their connection.</summary>
+    public async Task StopAsync()
     {
-        if (_application is not null)
-            await _application.StopAsync();
-        try { Directory.Delete(_pki, recursive: true); } catch { /* temp folder, ignore */ }
+        if (_application is null)
+            return;
+        await _application.StopAsync();
+        _application = null;
     }
 
     private static int GetFreePort()
