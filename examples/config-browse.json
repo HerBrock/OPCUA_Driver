@@ -1,0 +1,26 @@
+{
+  // Same as config.json, but in Browse mode: the sample prints the node tree.
+  "schemaVersion": 1,
+  "endpointUrl": "opc.tcp://localhost:53530/OPCUA/SimulationServer",
+  "applicationName": "OpcUaDriver",
+  "mode": "Browse",
+  "security": {
+    "securityMode": "None",
+    "securityPolicy": "None",
+    "autoAcceptUntrustedCertificates": true,
+    "certificateStorePath": "pki"
+  },
+  "authentication": {
+    "type": "Anonymous"
+  },
+  "timeouts": {
+    "sessionTimeoutMs": 60000,
+    "operationTimeoutMs": 15000,
+    "keepAliveIntervalMs": 5000
+  },
+  "reconnect": {
+    "enabled": true,
+    "initialDelayMs": 2000,
+    "maxDelayMs": 60000
+  }
+}

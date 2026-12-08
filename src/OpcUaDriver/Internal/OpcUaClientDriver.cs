@@ -176,6 +176,31 @@ internal sealed class OpcUaClientDriver : IOpcUaDriver
         return new StationReadResult(station.StationId, readAt, results.Select(r => r!).ToList());
     }
 
+    public async Task<BrowseNode> BrowseAsync(string? startNodeId = null, int maxDepth = 3, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxDepth);
+
+        var session = _session;
+        if (session is null || _state != DriverState.Connected)
+            throw new DriverNotConnectedException(_state);
+
+        NodeId start;
+        try
+        {
+            start = startNodeId is null
+                ? ObjectIds.ObjectsFolder
+                : ExpandedNodeId.ToNodeId(ExpandedNodeId.Parse(startNodeId), session.NamespaceUris)
+                  ?? throw new ArgumentException($"Unknown namespace in '{startNodeId}'.");
+        }
+        catch (Exception ex) when (ex is not ArgumentException)
+        {
+            throw new ArgumentException($"'{startNodeId}' is not a valid NodeId.", nameof(startNodeId), ex);
+        }
+
+        _logger.LogInformation("Browsing from {Start}, max depth {Depth}", start, maxDepth);
+        return await new NodeBrowser(session, _logger).BrowseAsync(start, maxDepth, ct);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await DisconnectAsync();

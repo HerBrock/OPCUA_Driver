@@ -71,9 +71,15 @@ internal static class OpcUaMapping
             .FirstOrDefault(e => e.SecurityMode == mode && e.SecurityPolicyUri == policyUri);
     }
 
-    /// <summary>Splits a list into chunks of at most <paramref name="size"/> items (0 = no limit).</summary>
+    /// <summary>
+    /// Splits a list into chunks of at most <paramref name="size"/> items (0 = no limit).
+    /// An empty list gives no chunks: the server rejects an empty request with BadNothingToDo.
+    /// </summary>
     public static IEnumerable<List<T>> Chunk<T>(IReadOnlyList<T> items, uint size)
     {
+        if (items.Count == 0)
+            yield break;
+
         if (size == 0 || items.Count <= size)
         {
             yield return items.ToList();
