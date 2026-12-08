@@ -41,7 +41,9 @@ public class ReconnectTests : IAsyncLifetime
         await WaitForStateAsync(driver, DriverState.Reconnecting, TimeSpan.FromSeconds(15));
 
         // While reconnecting, reads are refused with a clear exception.
-        await Assert.ThrowsAsync<DriverNotConnectedException>(() => driver.ReadStationAsync(Station));
+        var ex = await Assert.ThrowsAsync<DriverNotConnectedException>(() => driver.ReadStationAsync(Station));
+        Assert.Equal(DriverState.Reconnecting, ex.State);
+        Assert.Contains("reconnecting automatically", ex.Message);
 
         await _server.StartAsync();
         await WaitForStateAsync(driver, DriverState.Connected, TimeSpan.FromSeconds(30));

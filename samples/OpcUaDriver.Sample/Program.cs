@@ -26,7 +26,10 @@ if (args.Length < 1)
 using var loggerFactory = LoggerFactory.Create(b => b
     .AddSimpleConsole(o => o.SingleLine = true)
     .SetMinimumLevel(LogLevel.Information)
-    .AddFilter("Opc.Ua", LogLevel.Warning)); // the OPC Foundation library is very talkative
+    // The OPC Foundation library is very talkative: while the server is down it logs every failed
+    // retry as an error with a long stack trace. The driver already logs the important events
+    // (connection lost, reconnected), so here we only show the library's critical messages.
+    .AddFilter("Opc.Ua", LogLevel.Critical));
 
 try
 {

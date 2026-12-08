@@ -171,6 +171,10 @@ One file per station (about 20 for the Sofrel). The application chooses which on
 
 The session keep-alive (every `keepAliveIntervalMs`) detects a lost connection even when the application is not reading. On reconnect, the driver tries to recover the same session and creates a new one if it cannot. With `reconnect.enabled: false`, the driver moves to `Disconnected` instead and the application decides when to call `ConnectAsync` again. `DisconnectAsync` during `Reconnecting` stops the retries.
 
+## Data freshness
+
+The driver returns each value with the quality the server gives it, unchanged. It does not mark old values: a value can stay the same for hours and still be valid (an alarm that is off, a stopped pump). The application decides when a value is too old by comparing `SourceTimestamp` with `ReadAtUtc`.
+
 ## Windows and Linux
 
 The driver runs on both. To keep it that way:
