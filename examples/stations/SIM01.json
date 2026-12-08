@@ -1,0 +1,14 @@
+{
+  // Station for the Prosys OPC UA Simulation Server (Objects > Simulation).
+  // The last variable does not exist on purpose: it must come back as Bad.
+  "schemaVersion": 1,
+  "stationId": "SIM01",
+  "description": "Prosys simulation signals",
+  "variables": [
+    { "name": "Counter",      "nodeId": "ns=3;i=1001" },
+    { "name": "Random",       "nodeId": "ns=3;i=1002" },
+    { "name": "Sawtooth",     "nodeId": "ns=3;i=1003" },
+    { "name": "Sinusoid",     "nodeId": "ns=3;i=1004" },
+    { "name": "DoesNotExist", "nodeId": "ns=3;i=99999" }
+  ]
+}
