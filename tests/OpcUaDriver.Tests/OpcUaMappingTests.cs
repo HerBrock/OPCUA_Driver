@@ -69,6 +69,7 @@ public class OpcUaMappingTests
     [InlineData(10, 0u, 1)]   // no limit: one request
     [InlineData(10, 4u, 3)]   // 4 + 4 + 2
     [InlineData(3, 5u, 1)]
+    [InlineData(0, 0u, 0)]    // nothing to read: no request at all
     public void Splits_reads_by_server_limit(int items, uint limit, int expectedChunks)
     {
         var chunks = OpcUaMapping.Chunk(Enumerable.Range(0, items).ToList(), limit).ToList();

@@ -31,3 +31,12 @@ dotnet run --project samples/OpcUaDriver.Sample -- examples/config.json examples
 ```
 
 It connects, reads station `SIM01` five times (every 2 seconds) and prints value, quality, status code and timestamp of each variable.
+
+To see the server's node tree instead (configuration with `"mode": "Browse"`):
+
+```
+dotnet run --project samples/OpcUaDriver.Sample -- examples/config-browse.json
+dotnet run --project samples/OpcUaDriver.Sample -- examples/config-browse.json "<NodeId of a folder>" 2
+```
+
+Folders are shown as `[+]` and variables as `-`, each with the NodeId to copy into a station JSON.
