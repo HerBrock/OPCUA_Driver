@@ -71,7 +71,20 @@ static async Task ReadAsync(IOpcUaDriver driver, string[] args)
     // In a real application, the application decides when to read.
     for (var i = 1; i <= reads; i++)
     {
-        var result = await driver.ReadStationAsync(station);
+        StationReadResult result;
+        try
+        {
+            result = await driver.ReadStationAsync(station);
+        }
+        catch (DriverNotConnectedException ex)
+        {
+            // The connection is lost and the driver is reconnecting. A real application would
+            // mark the station as "no data" and simply try again at the next read.
+            Console.WriteLine($"Read {i}/{reads} skipped: {ex.Message}");
+            await Task.Delay(intervalMs);
+            continue;
+        }
+
         Console.WriteLine($"Read {i}/{reads} of {result.StationId} at {result.ReadAtUtc:HH:mm:ss.fff} UTC");
         foreach (var v in result.Values)
             Console.WriteLine($"  {v.Name,-16} = {v.Value,-22} {v.Quality,-9} {v.StatusCode,-20} {v.SourceTimestamp:HH:mm:ss.fff}");
