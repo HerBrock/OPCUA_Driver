@@ -1,0 +1,26 @@
+{
+  // Configuración para un servidor de pruebas local, sin seguridad.
+  "schemaVersion": 1,
+  "endpointUrl": "opc.tcp://localhost:53530/OPCUA/SimulationServer",
+  "applicationName": "OpcUaDriver",
+  "mode": "ReadList",
+  "security": {
+    "securityMode": "None",
+    "securityPolicy": "None",
+    "autoAcceptUntrustedCertificates": true,
+    "certificateStorePath": "pki"
+  },
+  "authentication": {
+    "type": "Anonymous"
+  },
+  "timeouts": {
+    "sessionTimeoutMs": 60000,
+    "operationTimeoutMs": 15000,
+    "keepAliveIntervalMs": 5000
+  },
+  "reconnect": {
+    "enabled": true,
+    "initialDelayMs": 2000,
+    "maxDelayMs": 60000
+  }
+}
