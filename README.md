@@ -1,78 +1,51 @@
 # OPC UA Driver
 
-A C# library that lets any application read live data from industrial equipment through **OPC UA**, the standard language that machines, PLCs and SCADA systems use to share information.
+**Version:** 0.1.0  
+**Description:** C# client library that reads live data from OPC UA servers for other applications.
 
-## In plain words
-
-Water plants, factories and pumping stations are full of sensors: tank levels, flows, pumps running or stopped, alarms. Those values usually live inside an industrial server. **This driver is the bridge** between that server and a software application:
-
-1. It connects to the server, securely if required.
-2. When the application asks, it reads the values of one station (for example, "North tank").
-3. It hands back each value with **when** it was measured and **whether it can be trusted**.
-4. If the network drops, it reconnects by itself.
-
-The application on the other side can then store the history, draw charts or raise alerts. The driver only does one job, and does it well: **get the data reliably**.
-
-```mermaid
-flowchart LR
-    S["Industrial equipment<br/>sensors, PLCs, stations"] --> U["OPC UA server"]
-    U <--> D["OPC UA Driver<br/>(this library)"]
-    D --> A["Your application<br/>history, dashboards, alerts"]
-```
-
-The first real use will be a Sofrel OPC UA server that gathers data from about 20 remote stations.
+OPC UA Driver connects to any industrial OPC UA server, reads the variables of a station whenever the application asks, and returns each value with its timestamp and quality. The application that uses it decides how often to read and what to do with the data: store history, show dashboards or raise alerts. It has been tested with the Prosys OPC UA Simulation Server; its first real use will be a Sofrel server that gathers about 20 remote stations.
 
 ## Features
 
-- **Read on demand:** the application decides when and how often to read each station.
-- **Quality on every value:** each value comes with its timestamps and a `Good` / `Uncertain` / `Bad` quality. One failing sensor never breaks the rest of the station.
-- **Explore the server:** a browse mode lists the server's node tree, to find the addresses (NodeIds) of the variables to read.
-- **Automatic reconnection:** if the connection is lost, the driver retries with growing waits and tells the application about every state change.
-- **Security:** supports OPC UA message signing and encryption with certificates.
-- **Configuration in JSON:** server address, security and the variables of each station live in plain JSON files. Nothing is hard-coded.
-- **Windows and Linux:** built on .NET 10 and tested automatically on both systems on every change.
+- Reads one station on demand, all its variables in a single request.
+- Every value comes with source and server timestamps and a `Good`, `Uncertain` or `Bad` quality. A failing variable never fails the rest of the station.
+- Browse mode returns the server's node tree, to find the NodeIds of the variables to read.
+- Automatic reconnection with growing waits, and an event on every connection state change.
+- Message signing and encryption (`Sign`, `SignAndEncrypt`) with certificates kept in a `pki/` folder.
+- Connection settings and station variables in JSON files, with validation that reports every error at once.
+- Runs on Windows and Linux (.NET 10), built and tested on both with GitHub Actions.
 
-## Technology
+## How it works
 
-| | |
-| --- | --- |
-| Language | C# on .NET 10 |
-| OPC UA stack | Official OPC Foundation library ([UA-.NETStandard](https://github.com/OPCFoundation/UA-.NETStandard)) |
-| Tests | xUnit, with a small OPC UA server started inside the tests |
-| CI | GitHub Actions on Windows and Linux |
-| Tested against | Prosys OPC UA Simulation Server |
-
-## Project status
-
-Working prototype (v0.1): configuration, station reading, browse and automatic reconnection are done and tested.
-Next steps: user name and password login, and testing against the real Sofrel server.
-
-## Quick start
-
-Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download).
-
+```mermaid
+flowchart LR
+    S["Stations<br/>sensors, PLCs"] --> U["OPC UA server"]
+    U <--> D["OPC UA Driver"]
+    D --> A["Application<br/>history, dashboards"]
 ```
+
+1. The application writes a configuration JSON (server, security, timeouts) and one JSON per station (its variables).
+2. It creates the driver and connects once. The session stays open.
+3. It calls `ReadStationAsync` whenever it wants data.
+4. If the connection drops, the driver reconnects by itself.
+
+## Requirements
+
+- .NET 10 SDK.
+- Windows or Linux.
+- An OPC UA server. For testing, the free Prosys OPC UA Simulation Server works out of the box.
+
+## Installation
+
+```powershell
+git clone https://github.com/HerBrock/OPCUA_Driver.git
+cd OPCUA_Driver
 dotnet build
-dotnet test
 ```
 
-`dotnet test` starts its own small OPC UA server, so nothing else is needed.
+To use it from an application, add a project reference to `src/OpcUaDriver/OpcUaDriver.csproj`.
 
-To try it against a real server (for example the free Prosys OPC UA Simulation Server on the same PC):
-
-```
-dotnet run --project samples/OpcUaDriver.Sample -- examples/config.json examples/stations/SIM01.json
-```
-
-It connects, reads station `SIM01` five times and prints each value with its quality and timestamp.
-
-To see the server's node tree instead:
-
-```
-dotnet run --project samples/OpcUaDriver.Sample -- examples/config-browse.json
-```
-
-## Using it from code
+## Usage
 
 ```csharp
 var config  = ConfigLoader.LoadDriverConfig("config.json");
@@ -86,18 +59,42 @@ foreach (var v in result.Values)
     Console.WriteLine($"{v.Name} = {v.Value} ({v.Quality})");
 ```
 
-The full API, the JSON formats, certificates and reconnection are explained in the [usage guide](docs/USAGE.md).
+To try it against Prosys running on the same PC:
 
-## Repository layout
+```bash
+dotnet run --project samples/OpcUaDriver.Sample -- examples/config.json examples/stations/SIM01.json
+dotnet run --project samples/OpcUaDriver.Sample -- examples/config-browse.json
+```
 
-| Folder | Contents |
-| --- | --- |
-| `src/OpcUaDriver` | The driver library |
-| `tests/OpcUaDriver.Tests` | Automated tests |
-| `samples/OpcUaDriver.Sample` | Console program that uses the driver like a real application |
-| `examples` | Example configuration and station JSON files |
-| `docs` | [Usage guide](docs/USAGE.md) and [design document](docs/DESIGN.md) |
+The first command reads station `SIM01` five times; the second prints the server's node tree.
+
+## Project structure
+
+```text
+OPCUA_Driver/
+├── src/OpcUaDriver/            # The driver library
+│   ├── Configuration/          # JSON loading and validation
+│   └── Internal/               # OPC UA session, reading, browsing
+├── tests/OpcUaDriver.Tests/    # xUnit tests with an in-process OPC UA server
+├── samples/OpcUaDriver.Sample/ # Console program that uses the driver
+├── examples/                   # Example configuration and station JSON files
+├── docs/
+└── README.md
+```
+
+## Development
+
+```bash
+dotnet test
+```
+
+The tests start their own OPC UA server, so no external server is needed. Work is done on `develop` through pull requests; `main` holds stable versions.
+
+## Documentation
+
+- [Usage guide](docs/USAGE.md): API, JSON formats, certificates, reconnection.
+- [Design](docs/DESIGN.md): architecture and decisions.
 
 ## License
 
-[GNU GPL v3](LICENSE).
+GNU GPL v3. See [LICENSE](LICENSE).
