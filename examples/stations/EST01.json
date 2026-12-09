@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "stationId": "EST01",
+  "description": "Example station",
+  "variables": [
+    { "name": "TankLevel",       "nodeId": "ns=2;s=EST01.Level" },
+    { "name": "OutletFlow",      "nodeId": "ns=2;s=EST01.Flow" },
+    { "name": "PumpRunning",     "nodeId": "ns=2;i=1042" },
+    { "name": "IntrusionAlarm",  "nodeId": "ns=2;s=EST01.Alarms.Intrusion" }
+  ]
+}
